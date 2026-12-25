@@ -8,6 +8,18 @@
 
 手機和電腦都能玩，不用安裝。
 
+## 遊戲畫面
+
+![在真實台灣地圖上開車，前往光柱下的客人](screenshots/shot1_driving.png)
+
+*在真實台灣地圖上開車，前往光柱下的客人接單。*
+
+| ![車輛升級面板](screenshots/shot2_upgrade.png) | ![純電車在都市充電](screenshots/shot3_charging.png) |
+| :---: | :---: |
+| 車輛升級：油電複合車、純電車、9 人小巴 | 純電車停靠都市就能充電 |
+| ![一日包車訂單](screenshots/shot4_charter.png) | ![包車景點打卡](screenshots/shot5_checkin.png) |
+| 一日包車：一般包車與團客包車訂單 | 到達景點打卡，看真實景點照片 |
+
 ## 怎麼玩
 
 1. 地圖上有 4 位客人站在發光的光柱下。放慢車速靠近光柱，就會跳出客人的線索卡。
