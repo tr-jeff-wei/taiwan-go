@@ -6839,32 +6839,131 @@ let f=Vw.map((O)=>{let z=Gn(O.mx),ot=kn(O.my),k=O.island?"#9b7ed9":"#ffc400",Y=n
     sign.scale.set(6.2,1.36,1);sign.renderOrder=10;n.add(sign);
     twjPierLabels.push({sprite:sign,x:shelterPos.x,z:shelterPos.z});
   }
-  let twjMakeFerry=(color)=>{
+  /* 渡輪美化：白船身＋島嶼色船底與屋頂、深藍水線、菱形船頭、
+     木色車輛甲板（黃色停車格，計程車停在正中央）、兩側舷牆留
+     中段登船口、舷窗、輪胎碰墊、救生圈、船名牌、桅杆旗與
+     紅綠航行燈；航行時船尾 V 形尾浪加船頭浪花。船頭朝 +x，
+     甲板面 y=0.56，車子停在甲板中央。 */
+  let twjMakeFerry=(color,name)=>{
     let grp=new Nn;
-    let hull=new pe(new ki(3.6,0.55,1.3),new cn({color:0xf4f7fb,roughness:0.5}));
-    hull.position.y=0.28;hull.castShadow=true;grp.add(hull);
-    let stripe=new pe(new ki(3.62,0.16,1.32),new cn({color:color,roughness:0.5}));
-    stripe.position.y=0.16;grp.add(stripe);
-    let bow=new pe(new cl(0.65,1.1,4),new cn({color:0xf4f7fb,roughness:0.5}));
-    bow.rotation.z=-Math.PI/2;bow.rotation.y=Math.PI/4;bow.scale.set(1,1,0.75);
-    bow.position.set(2.25,0.28,0);grp.add(bow);
-    let cabin=new pe(new ki(0.95,0.62,1.0),new cn({color:0xffffff,roughness:0.45}));
-    cabin.position.set(-1.25,0.86,0);cabin.castShadow=true;grp.add(cabin);
-    let windows=new pe(new ki(0.97,0.26,1.02),new cn({color:0x1d3557,roughness:0.2,metalness:0.3}));
-    windows.position.set(-1.25,0.98,0);grp.add(windows);
-    let funnel=new pe(new rs(0.13,0.16,0.55,10),new cn({color:color,roughness:0.6}));
-    funnel.position.set(-1.68,1.0,0);grp.add(funnel);
-    let mast=new pe(new rs(0.035,0.035,1.15,6),new cn({color:0x8d99ae,roughness:0.6}));
-    mast.position.set(1.15,1.1,0);grp.add(mast);
-    let flag=new pe(new Oa(0.5,0.3),new Xn({color:color,side:En}));
-    flag.position.set(0.92,1.55,0);grp.add(flag);
-    let wake=new pe(new Oa(2.8,1.2),new Xn({color:0xffffff,transparent:true,opacity:0.32,depthWrite:false,side:En}));
-    wake.rotation.x=-Math.PI/2;wake.position.set(-3.1,0.05,0);wake.visible=false;grp.add(wake);
+    let matWhite=new cn({color:0xf7fafc,roughness:0.42});
+    let matColor=new cn({color:color,roughness:0.5});
+    let matNavy=new cn({color:0x1d3557,roughness:0.55});
+    let matGlass=new cn({color:0x16324f,roughness:0.18,metalness:0.35});
+    let matDeck=new cn({color:0xd9b380,roughness:0.85});
+    let matDark=new cn({color:0x2b2f36,roughness:0.85});
+    let add=(geo,mat,x,y,z,ry)=>{
+      let m=new pe(geo,mat);m.position.set(x,y,z);
+      if(ry)m.rotation.y=ry;grp.add(m);return m;
+    };
+    /* 船身三層：島嶼色船底、深藍水線、白上層；船頭用旋轉 45°
+       的圓角方塊收成菱形尖頭，船尾靠圓角收尾 */
+    let hullLow=add(new Mu(4.35,0.36,1.48,3,0.15),matColor,0,0.2,0);
+    hullLow.castShadow=true;
+    add(new Mu(1.08,0.36,1.08,3,0.15),matColor,1.98,0.2,0,Math.PI/4);
+    add(new Mu(4.47,0.1,1.6,2,0.05),matNavy,0,0.31,0);
+    add(new Mu(1.13,0.1,1.13,2,0.05),matNavy,1.98,0.31,0,Math.PI/4);
+    let hullUp=add(new Mu(4.45,0.34,1.58,3,0.15),matWhite,0,0.42,0);
+    hullUp.castShadow=true;
+    add(new Mu(1.14,0.34,1.14,3,0.15),matWhite,1.98,0.42,0,Math.PI/4);
+    /* 甲板與停車格 */
+    add(new Mu(4.4,0.09,1.52,2,0.04),matDeck,0,0.515,0);
+    add(new Mu(1.12,0.09,1.12,2,0.04),matDeck,1.98,0.515,0,Math.PI/4);
+    let matLine=new Xn({color:0xffd23f});
+    for(let side of[-1,1])
+      add(new ki(2.3,0.015,0.07),matLine,0,0.565,side*0.58);
+    for(let end of[-1,1])
+      add(new ki(0.07,0.015,1.23),matLine,end*1.15,0.565,0);
+    let matDash=new Xn({color:0xffffff});
+    for(let dx of[1.45,1.85,2.25])
+      add(new ki(0.22,0.015,0.07),matDash,dx,0.565,0);
+    /* 舷牆與扶手：兩側中段留登船口，船頭兩段斜牆收向船尖 */
+    for(let side of[-1,1]){
+      for(let seg of[[-1.32,1.56],[1.2,1.3]]){
+        add(new ki(seg[1],0.22,0.07),matWhite,seg[0],0.67,side*0.72);
+        add(new ki(seg[1],0.05,0.1),matColor,seg[0],0.8,side*0.72);
+      }
+      let bowWall=add(new ki(1.02,0.22,0.07),matWhite,2.2,0.67,side*0.36);
+      bowWall.rotation.y=-side*0.8;
+      let bowRail=add(new ki(1.02,0.05,0.1),matColor,2.2,0.8,side*0.36);
+      bowRail.rotation.y=-side*0.8;
+      /* 登船口黃邊 */
+      for(let gx of[-0.55,0.55])
+        add(new ki(0.08,0.24,0.09),matLine,gx,0.67,side*0.72);
+    }
+    add(new ki(0.07,0.22,1.44),matWhite,-2.14,0.67,0);
+    add(new ki(0.1,0.05,1.44),matColor,-2.14,0.8,0);
+    /* 舷窗與輪胎碰墊（靠港時碰墊朝向港埠） */
+    for(let side of[-1,1]){
+      for(let px of[-1.7,-0.85,0,0.85,1.7]){
+        let rim=add(new rs(0.115,0.115,0.04,14),matWhite,px,0.4,side*0.79);
+        rim.rotation.x=Math.PI/2;
+        let port=add(new rs(0.085,0.085,0.05,14),matGlass,px,0.4,side*0.8);
+        port.rotation.x=Math.PI/2;
+      }
+      for(let fx of[-1.25,0,1.25])
+        add(new lu(0.14,0.06,8,18),matDark,fx,0.3,side*0.82);
+    }
+    /* 船尾船艙：環景窗帶、島嶼色屋頂、船名牌、救生圈 */
+    let cabin=add(new Mu(1.05,0.78,1.18,3,0.1),matWhite,-1.52,0.95,0);
+    cabin.castShadow=true;
+    add(new Mu(1.09,0.34,1.22,2,0.08),matGlass,-1.52,1.13,0);
+    add(new Mu(1.28,0.13,1.4,2,0.06),matColor,-1.52,1.4,0);
+    let nameCv=document.createElement("canvas");
+    nameCv.width=512;nameCv.height=128;
+    let ng=nameCv.getContext("2d");
+    ng.beginPath();ng.roundRect(6,6,500,116,34);
+    ng.fillStyle="#ffffff";ng.fill();
+    ng.lineWidth=10;ng.strokeStyle="#"+color.toString(16).padStart(6,"0");
+    ng.stroke();
+    ng.font="900 62px 'PingFang TC','Microsoft JhengHei',sans-serif";
+    ng.textAlign="center";ng.textBaseline="middle";ng.fillStyle="#16324f";
+    ng.fillText(name+"渡輪",256,68);
+    let nameTex=new ol(nameCv);nameTex.colorSpace=Kc;nameTex.anisotropy=4;
+    let matName=new Xn({map:nameTex});
+    for(let side of[-1,1]){
+      let board=add(new Oa(1.0,0.25),matName,-1.52,0.78,side*0.6);
+      if(side<0)board.rotation.y=Math.PI;
+    }
+    let matRing=new cn({color:0xff7b33,roughness:0.6});
+    for(let side of[-1,1]){
+      let ring=add(new lu(0.16,0.055,8,20),matRing,-0.97,0.92,side*0.34);
+      ring.rotation.y=Math.PI/2;
+    }
+    /* 煙囪（島嶼色＋黑頂）與桅杆旗 */
+    add(new rs(0.14,0.17,0.55,12),matColor,-1.86,1.68,0);
+    add(new rs(0.145,0.145,0.12,12),matDark,-1.86,1.95,0);
+    add(new rs(0.035,0.045,1.2,8),matNavy,1.58,1.16,0);
+    add(new ki(0.05,0.05,0.62),matNavy,1.58,1.56,0);
+    let flagGrp=new Nn;flagGrp.position.set(1.58,1.66,0);grp.add(flagGrp);
+    let flag=new pe(new Oa(0.52,0.3),
+      new Xn({color:color,side:En}));
+    flag.position.x=-0.28;flagGrp.add(flag);
+    let mastLight=add(new Tr(0.065,10,10),
+      new Xn({color:0xfff3c4}),1.58,1.8,0);
+    /* 紅（左舷）綠（右舷）航行燈 */
+    add(new Tr(0.07,10,10),new Xn({color:0xff4040}),-1.02,1.5,-0.62);
+    add(new Tr(0.07,10,10),new Xn({color:0x2ee66b}),-1.02,1.5,0.62);
+    /* 尾浪：中央泡沫＋V 形兩臂＋船頭浪花，航行時才顯示 */
+    let wake=new Nn;wake.visible=false;grp.add(wake);
+    let foam=(w,d,x,z,ry,op)=>{
+      let m=new pe(new ki(w,0.02,d),
+        new Xn({color:0xffffff,transparent:true,opacity:op,
+          depthWrite:false}));
+      m.position.set(x,0.04,z);m.rotation.y=ry;m.renderOrder=2;
+      wake.add(m);return m;
+    };
+    foam(3.1,0.95,-3.75,0,0,0.3);
+    foam(3.5,0.42,-3.85,0.95,-0.3,0.22);
+    foam(3.5,0.42,-3.85,-0.95,0.3,0.22);
+    foam(1.15,0.26,2.4,0.58,0.5,0.35);
+    foam(1.15,0.26,2.4,-0.58,-0.5,0.35);
     n.add(grp);
-    return{group:grp,wake:wake};
+    return{group:grp,wake:wake,flag:flagGrp};
   };
   for(let name of TWJ_ISLAND_NAMES){
-    twjFerryMeshes[name]=twjMakeFerry(parseInt(TWJ_ISLANDS[name].color.slice(1),16));
+    twjFerryMeshes[name]=twjMakeFerry(
+      parseInt(TWJ_ISLANDS[name].color.slice(1),16),name);
   }
 }
 let twjAirportLabels=[],twjPlanes=[],twjRunwayMats=[];
@@ -7370,7 +7469,7 @@ let twjDrawBeams=function(O,ot,k){
     let q=Rn(k,O.targetS),At=-q.tz*O.dir,Rt=q.tx*O.dir;
     m.visible=!0;m.position.set(q.x+At*1.7,Ia,q.z+Rt*1.7);m.rotation.y=ot*0.8;
   }else m.visible=!1;
-};let m=new Nn,S=new pe(new rs(0.06,0.06,2.6,8),new cn({color:16774880,roughness:0.5}));S.position.y=1.3;let w=new pe(new cl(0.55,1.25,4),new Xn({color:16735370,side:En}));w.rotation.z=Math.PI/2,w.scale.z=0.18,w.position.set(0.62,2.25,0),m.add(S,w),n.add(m);let D=new F(0,70,95),C=new F(0,0,0),I=0,X=null;return{update:(O,z,ot)=>{if(O.routeRef!==d)g(Ke(O.routeRef));let k=Ke(O.routeRef),Y=Rn(k,O.carS),tt=Y.tx*O.dir,dt=Y.tz*O.dir,j=-dt,lt=tt,ft=O.carPosOverride?.x??Y.x+j*O.laneOffset,Mt=O.carPosOverride?.z??Y.z+lt*O.laneOffset,Lt=Ia+0.03;if(O.ferryPos){ft=O.ferryPos.x;Mt=O.ferryPos.z;tt=Math.cos(O.ferryPos.headingY);dt=-Math.sin(O.ferryPos.headingY);Lt=O.ferryPos.y}x.group.position.set(ft,Lt,Mt),x.group.rotation.y=O.ferryPos?O.ferryPos.headingY:(O.headingY??Math.atan2(-dt,tt)),x.group.rotation.z=yg.clamp(-O.speed*0.0016,-0.03,0.03),I+=O.speed*z/0.21;for(let q of x.wheels)q.rotation.y=I;if(O.carrying!==X&&x.signMat)X=O.carrying,x.signMat.map?.dispose(),x.signMat.map=O4(O.carrying?"載客":"空車",O.carrying?"#ff5c5c":"#2ee6a8"),x.signMat.needsUpdate=!0;if(M.forEach((q,_t)=>{let mt=O.traffic[_t];if(!mt){q.group.visible=!1;return}let At=Rn(k,mt.s),Rt=At.tx*O.dir,Ot=At.tz*O.dir,E=-Ot,re=Rt;q.group.visible=!0,q.group.position.set(At.x+E*mt.lane,Lt,At.z+re*mt.lane),q.group.rotation.y=Math.atan2(-Ot,Rt);let Qt=q.group.children[0];Qt.material=y(mt.color)}),1){twjDrawBeams(O,ot,k)}let xt=O.targetS!==null?k.cities.find((q)=>Math.abs(q.s-O.targetS)<1)?.name:void 0,twjWaitLbl=(O.waitingBeams||[]).filter((w)=>(w.routeRef||O.routeRef)===O.routeRef);for(let q of f){let twjW=twjWaitLbl.find((w)=>w.name===q.name),_t=q.name===xt||!!twjW,mt=q.name===xt?O.targetKind==="dropoff"?"#ff5c8a":"#2ee6a8":twjW?twjW.color:q.accent;if(mt!==q.shownAccent)q.shownAccent=mt,q.sprite.material.map=C4(q.name,mt),q.sprite.material.needsUpdate=!0;let At=q.sprite.material;if(O.camera==="overview"){q.sprite.visible=!0,At.opacity=1,At.depthTest=!0;let Rt=q.island?7:8.6;q.sprite.scale.set(Rt,Rt/2,1)}else{let Rt=Math.hypot(q.x-ft,q.z-Mt);q.sprite.visible=_t||Rt<62;let Ot=_t?1:Math.max(0,Math.min(1,(62-Rt)/17)),E=Math.max(0,Math.min(1,(Rt-1.6)/3.4));At.opacity=Ot*E,At.depthTest=!_t;let re=q.name===xt?7.2:_t?5.9:q.island?4.6:5.6;q.sprite.scale.set(re,re/2,1)}q.sprite.renderOrder=_t?11:10}for(let q of n.userData.rangeLabels||[]){let At=q.sprite.material;if(O.camera==="overview"){q.sprite.visible=!0;At.opacity=0.92;q.sprite.scale.set(9.6,2.4,1)}else{let Rt=Math.hypot(q.x-ft,q.z-Mt);q.sprite.visible=Rt<58;At.opacity=0.92*Math.max(0,Math.min(1,(58-Rt)/16))*Math.max(0,Math.min(1,(Rt-7)/7));q.sprite.scale.set(7.2,1.8,1)}}if(O.ferries)for(let twjF of O.ferries){let twjM=twjFerryMeshes[twjF.name];if(!twjM)continue;twjM.group.position.set(twjF.x,0.06+Math.sin(ot*1.7+twjF.x)*0.045,twjF.z);twjM.group.rotation.y=twjF.headingY;twjM.group.rotation.z=Math.sin(ot*1.3+twjF.z)*0.02;twjM.wake.visible=!!twjF.active;if(twjF.active)twjM.wake.scale.set(1+Math.sin(ot*6)*0.15,1,1)}for(let twjP of twjPierLabels){let twjD=Math.hypot(twjP.x-ft,twjP.z-Mt);if(O.camera==="overview"){twjP.sprite.visible=true;twjP.sprite.material.opacity=1;twjP.sprite.scale.set(9.5,2.08,1)}else{twjP.sprite.visible=twjD<66;twjP.sprite.material.opacity=Math.max(0,Math.min(1,(66-twjD)/18))*Math.max(0,Math.min(1,(twjD-2)/4));twjP.sprite.scale.set(8.6,1.88,1)}}twjUpdatePlanes(ot,ft,Mt,O.camera==="overview");if(twjUpdateStationLabels)twjUpdateStationLabels(ft,Mt,O.camera==="overview");twjApplyDayNight(z,ft,Mt);let Gt=i.aspect||1,qt=Gt<0.8?Math.min(400,230*Math.pow(0.85/Gt,0.9)):Gt<1.2?160:140;if(n.fog instanceof al){let q=O.camera==="overview",_t=qt/184*O.orbitZoom;n.fog.near=q?210*_t:100,n.fog.far=q?480*_t:300}let Bt=(q)=>Math.max(0.12,Math.min(1.35,q)),It=new F,J=new F;if(O.camera==="overview"){let q=qt,mt=(O.orbitYaw===0?Math.sin(ot*0.07)*(Gt<0.8?0.08:0.22):0)+O.orbitYaw,At=Bt(0.66+(Gt<0.8?0.3:0)+O.orbitPitch),Rt=q*1.18*O.orbitZoom;It.set(1+Math.sin(mt)*Math.cos(At)*Rt,Math.sin(At)*Rt,10+Math.cos(mt)*Math.cos(At)*Rt),J.set(1,0,10)}else if(O.camera==="orbit"){let q=ot*0.35+O.orbitYaw,_t=Bt(0.44+O.orbitPitch),mt=12.2*O.orbitZoom;It.set(ft+Math.sin(q)*Math.cos(_t)*mt,Lt+Math.sin(_t)*mt,Mt+Math.cos(q)*Math.cos(_t)*mt),J.set(ft,Lt+0.7,Mt)}else{/*預設視角採使用者截圖角度：車側斜俯視、稍抬高並拉遠看周邊；拖曳仍可旋轉，視角鈕回到此角度*/let twjYaw=-1.22+O.orbitYaw,q=12.8+O.speed*0.16,mt=Math.atan2(dt,tt)+Math.PI+twjYaw,At=Bt(Math.atan2(6.6+O.speed*0.04,q)+0.06+O.orbitPitch),Rt=Math.hypot(q,6.6)*1.85*O.orbitZoom;It.set(ft+Math.cos(mt)*Math.cos(At)*Rt,Lt+Math.sin(At)*Rt,Mt+Math.sin(mt)*Math.cos(At)*Rt);let Ot=Math.max(0,Math.cos(twjYaw))*9.5;J.set(ft+tt*Ot,Lt+0.6,Mt+dt*Ot)}let B=O.camera==="chase"?1-Math.exp(-z*4.2):1-Math.exp(-z*1.8),H=1-Math.exp(-z*6);if(D.lerp(It,Math.min(1,B)),C.lerp(J,Math.min(1,H)),i.position.copy(D),O.shake>0.01)i.position.x+=(Math.random()-0.5)*O.shake*0.5,i.position.y+=(Math.random()-0.5)*O.shake*0.4;i.lookAt(C);let st=O.camera==="chase"?55+O.speed*0.55:52;if(Math.abs(i.fov-st)>0.05)i.fov+=(st-i.fov)*Math.min(1,z*3),i.updateProjectionMatrix();e.render(n,i)},dispose:()=>{a.disconnect(),e.dispose(),t.removeChild(e.domElement)}}}var gt=In(Ha()),Dr=[-0.36,0.36],P4=16,F4=["#e8ecf4","#5a8fd6","#d65a5a","#63b995","#9b7ed9","#e0a458","#4fb3bf"],nM=[{role:"阿嬤",color:"#9b6dd6"},{role:"學生",color:"#4d9de0"},{role:"上班族",color:"#5a6b8c"},{role:"觀光客",color:"#ff8c42"},{role:"阿伯",color:"#4caf7d"},{role:"小朋友",color:"#ff7bac"}],Xw=[{rides:25,title:"傳奇運將"},{rides:15,title:"城市快手"},{rides:8,title:"國道達人"},{rides:3,title:"熟練運將"},{rides:0,title:"新手運將"}],qw=(t)=>Xw.find((e)=>t>=e.rides)?.title??"新手運將",yu=(t)=>Math.floor(Math.random()*t);function cs(t,e,n,i,s,a=0.08){let r=t.createOscillator(),o=t.createGain();r.type=s,r.frequency.value=e,o.gain.setValueAtTime(a,t.currentTime+n),o.gain.exponentialRampToValueAtTime(0.0001,t.currentTime+n+i),r.connect(o).connect(t.destination),r.start(t.currentTime+n),r.stop(t.currentTime+n+i)}function Yw(t){let e=Ke(t);return e.cities.find((n)=>n.name==="台北")?.s??e.length/4}var twjFeatures={"基隆":[["廟口夜市鼎邊趖","我想去廟口夜市吃鼎邊趖。"],["營養三明治泡泡冰","營養三明治和泡泡冰，聽說那邊最有名。"],["雨港看海","我想去一個常常下雨的港口城市看海。"],["正濱彩色屋","正濱漁港的彩色屋，我想去拍照。"],["和平島海蝕岩","和平島的海蝕岩石，我想去走走。"],["魚市場海鮮","清晨去魚市場看漁船進港、吃最新鮮的海鮮。"],["山坡大字母夜景","山坡上有大大的英文字母地標，我想去看夜景。"]],"台北":[["101看城市","我想上 101 大樓看整個城市。"],["故宮翠玉白菜","故宮的翠玉白菜，我想親眼看看。"],["士林饒河夜市","我想去士林夜市或饒河夜市吃小吃。"],["龍山寺","龍山寺拜拜，再去附近吃小吃。"],["西門町","我想去西門町逛街看電影。"],["北投溫泉","北投泡溫泉，順便吃溫泉蛋。"],["陽明山花季","陽明山看花季、看夜景。"],["牛肉麵小籠包珍奶","牛肉麵、小籠包、珍珠奶茶，我想一次吃齊。"]],"桃園":[["國際機場","我要去搭國際航班的機場。"],["大溪老街豆干","大溪老街吃豆干、看老房子。"],["石門水庫活魚","石門水庫邊吃活魚料理。"],["龍岡米干","我想吃龍岡的米干。"],["拉拉山水蜜桃","拉拉山的水蜜桃季，我想上山買。"],["中壢夜市","中壢夜市逛一逛，吃客家小吃。"],["埤塘田園","我想看很多埤塘的田園風景。"]],"新竹":[["米粉貢丸湯","我想吃米粉配貢丸湯。"],["城隍廟小吃","城隍廟口吃肉圓、潤餅和鴨香飯。"],["科學園區","我要去科學園區找工程師朋友。"],["九降風","那邊風很大，聽說叫九降風。"],["內灣老街","內灣老街搭小火車，吃客家粄條。"],["北埔擂茶","北埔喝擂茶、看老街。"],["南寮漁港","南寮漁港放風箏、吃海鮮。"],["玻璃工藝","我想看玻璃工藝品。"]],"台中":[["逢甲夜市","逢甲夜市吃大腸包小腸和雞排。"],["太陽餅珍奶","太陽餅和珍珠奶茶，聽說都從這裡紅起來的。"],["高美濕地","高美濕地看夕陽和風車。"],["彩虹眷村","彩虹眷村拍照，看彩色牆壁。"],["歌劇院","我想去歌劇院看表演。"],["大甲媽祖芋頭酥","大甲媽祖進香，我想去拜拜，順便買芋頭酥。"],["宮原眼科冰淇淋","宮原眼科吃冰淇淋，看老建築。"],["旱溪夜市","旱溪夜市是當地人逛的，我想去。"]],"彰化":[["鹿港老街","鹿港老街看天后宮、吃牛舌餅。"],["肉圓龍骨髓湯","我想吃肉圓，配一碗龍骨髓湯。"],["八卦山大佛","八卦山大佛，我想去參觀。"],["扇形車庫","扇形車庫看火車頭轉盤。"],["王功漁港蚵仔","王功漁港吃蚵仔、看燈塔。"],["田尾公路花園","田尾公路花園買花。"],["爌肉飯早餐","爌肉飯當早餐，聽說是當地人的日常。"],["葡萄產地","我想買葡萄，產地直送的那種。"]],"南投":[["日月潭","日月潭搭船、騎腳踏車環湖。"],["清境農場綿羊","清境農場看綿羊、看雲海。"],["溪頭森林","溪頭森林裡散步，吸芬多精。"],["埔里紹興酒紙教堂","埔里買紹興酒，看紙教堂。"],["紫南宮發財金","紫南宮借發財金，求財運。"],["玉山登山口","我想去玉山登山口，看看台灣最高峰。"],["甕缸雞山產","山上吃甕缸雞和山產野菜。"],["妖怪村","妖怪村逛逛，買咬人貓麵包。"]],"嘉義":[["雞肉飯","我想吃雞肉飯，淋雞油的那種。"],["阿里山小火車","阿里山小火車、神木和日出，我想一次看齊。"],["檜意森活村","檜意森活村看日式老房子。"],["文化路夜市","文化路夜市吃豆花和砂鍋魚頭。"],["東石布袋蚵仔","東石和布袋吃蚵仔、看漁港。"],["故宮南院","故宮南院看展覽。"],["奮起湖便當","奮起湖吃鐵路便當、走老街。"],["方塊酥","買方塊酥當伴手禮。"]],"台南":[["牛肉湯擔仔麵","清晨喝牛肉湯，再吃一碗擔仔麵。"],["安平古堡蝦捲","安平古堡、蝦捲和豆花。"],["赤崁樓孔廟","赤崁樓、孔廟，走一趟古蹟之旅。"],["花園夜市","花園夜市吃小吃，攤位超多。"],["四草綠色隧道","四草綠色隧道搭竹筏看紅樹林。"],["碗粿棺材板虱目魚粥","碗粿、棺材板、虱目魚粥，我想吃古早味。"],["奇美博物館","奇美博物館看展、拍照。"],["漁光島夕陽","漁光島看夕陽、踩沙灘。"]],"高雄":[["駁二愛河","駁二藝術特區逛展覽，再去愛河散步。"],["旗津渡輪海鮮","搭渡輪去旗津吃海鮮、看燈塔。"],["西子灣夕陽","西子灣看夕陽。"],["六合瑞豐夜市","六合夜市或瑞豐夜市吃小吃。"],["佛光山","佛光山佛陀紀念館參觀。"],["美麗島光之穹頂","美麗島站的光之穹頂，我想去拍照。"],["蓮池潭龍虎塔","蓮池潭龍虎塔，龍口進、虎口出。"],["衛武營","衛武營看表演，順便逛彩繪村。"]],"屏東":[["墾丁大街南灣","墾丁大街逛夜市，南灣浮潛看魚。"],["鵝鑾鼻燈塔","鵝鑾鼻燈塔，台灣最南端，我想去打卡。"],["萬巒豬腳","萬巒豬腳，我想吃那條豬腳街。"],["東港黑鮪魚櫻花蝦","東港吃黑鮪魚和櫻花蝦。"],["霧台愛玉石板屋","霧台神山部落吃愛玉、看石板屋。"],["勝利星村","勝利星村看日式宿舍群。"],["蓮霧洋蔥","買蓮霧和洋蔥，產地最新鮮。"],["落山風吹沙","落山風的季節，我想去海邊看風吹沙。"]],"宜蘭":[["三星蔥油餅","三星蔥油餅，蔥香最濃的那種。"],["礁溪溫泉","礁溪泡溫泉，溫泉魚咬腳。"],["羅東夜市","羅東夜市喝羊肉湯、吃卜肉糕渣。"],["櫻桃鴨鴨賞","櫻桃鴨一鴨多吃，再買鴨賞和牛舌餅。"],["冬山河傳藝","冬山河搭船、看傳統藝術中心。"],["太平山蹦蹦車","太平山搭蹦蹦車、看雲海。"],["奶凍捲金棗","奶凍捲和金棗蜜餞當伴手禮。"],["蘭陽平原龜山島","蘭陽平原看稻田和龜山島。"]],"蘇澳":[["冷泉","我想泡冷泉，夏天泡最涼。"],["南方澳漁港","南方澳漁港吃海鮮，看漁船拍賣。"],["鯖魚料理","鯖魚料理，聽說那邊產量最大。"],["蘇花公路起點","蘇花公路的起點，我想從這裡出發看海。"],["豆腐岬內埤海灣","豆腐岬和內埤海灣看海、玩水。"],["觀景台太平洋","觀景台看太平洋和漁港全景。"],["羊羹海產乾貨","買羊羹和海產乾貨當伴手禮。"]],"花蓮":[["七星潭","七星潭疊石頭、聽海浪聲。"],["東大門夜市","東大門夜市吃烤玉米和棺材板。"],["麻糬扁食蔥油餅","麻糬、扁食、炸蛋蔥油餅，我想吃一輪。"],["賞鯨豚","出海賞鯨豚，看太平洋。"],["六十石山金針花","六十石山看金針花海。"],["秀姑巒溪泛舟","秀姑巒溪泛舟，刺激一下。"],["剝皮辣椒奶油酥條","買剝皮辣椒和奶油酥條。"],["豐年祭","原住民豐年祭，我想去看舞蹈。"]],"玉里":[["玉里麵臭豆腐","玉里麵配橋頭臭豆腐，聽說要排隊。"],["羊羹老店","買羊羹當伴手禮，老店的那種。"],["瓦拉米步道","瓦拉米步道走八通關古道東段。"],["板塊交界自行車道","玉富自行車道，站在板塊交界線上拍照。"],["赤柯山金針花","赤柯山看金針花海。"],["客家原住民小鎮","客家和原住民混居的小鎮，我想慢慢逛。"],["秀姑巒溪咖啡","秀姑巒溪邊看山看水，喝杯咖啡。"]],"台東":[["釋迦洛神花","釋迦和洛神花，產地買最新鮮。"],["知本溫泉","知本泡溫泉。"],["池上便當伯朗大道","池上吃便當，看稻浪和伯朗大道。"],["鹿野熱氣球","鹿野高台看熱氣球、玩飛行傘。"],["三仙台","三仙台走跨海步橋看日出。"],["米苔目豬血湯","米苔目和卑南豬血湯，我想吃老店。"],["太麻里曙光","太麻里看曙光、拍櫻木平交道。"],["綠島蘭嶼港口","搭船去綠島或蘭嶼的港口在這裡。"]],"東勢":[["客家三角圓粄條","客家小鎮吃三角圓和客家粄條。"],["高接梨柑橘","高接梨和柑橘，產地買。"],["林場螢火蟲","林場看螢火蟲、走森林步道。"],["東豐自行車綠廊","東豐自行車綠廊騎腳踏車。"],["大甲溪山城","大甲溪邊的山城，進中橫前的補給站。"],["客家菜擂茶","客家菜配擂茶，慢慢吃一餐。"]],"谷關":[["山裡溫泉","泡溫泉，山裡的溫泉最舒服。"],["五葉松汁鱒魚甜柿","五葉松汁、鱒魚和甜柿，我想嚐嚐。"],["捎來步道吊橋","捎來步道走吊橋、看溪谷。"],["大甲溪峽谷溫泉鎮","大甲溪峽谷邊的溫泉小鎮。"],["泰雅部落","泰雅族部落，體驗原住民文化。"],["溫泉老街山產","溫泉老街散步，買山產。"]],"梨山":[["高山水果","水梨、蜜蘋果、水蜜桃，高山水果買一箱。"],["高山高麗菜","高山高麗菜，又甜又脆的那種。"],["宮殿式高山旅館","宮殿式的高山旅館，我想去拍照。"],["福壽山天池楓葉","福壽山農場看天池和楓葉。"],["武陵農場櫻花","武陵農場看櫻花、看楓紅。"],["泰雅文物館","泰雅部落和文物館，認識山裡的文化。"],["高山茶雲海","高山茶和雲海，邊喝邊看。"]],"大禹嶺":[["中橫最高點2565","中橫最高點，海拔 2565 公尺，我想去打卡。"],["合歡山登山口雪","合歡山登山口，冬天可能下雪。"],["高山蔬菜","高山蔬菜產地，買高麗菜回家。"],["霧社支線岔路","往霧社的支線從這裡分岔。"],["雲海星空","雲海和星空，山頂上看最清楚。"],["松雪樓","松雪樓附近走走，感受高山空氣。"]],"天祥":[["祥德寺白衣觀音","祥德寺的白衣觀音，我想去參拜。"],["立霧溪休息站","立霧溪邊的山中休息站，峽谷走到一半。"],["白楊步道水濂洞","白楊步道水濂洞，穿雨衣走進去。"],["梅園竹村","梅園、竹村，山裡的小聚落散步。"],["文天祥公園","文天祥公園，峽谷裡的紀念公園。"],["燕子口九曲洞附近","燕子口和九曲洞就在附近，我想順路看。"]],"太魯閣":[["大理岩峽谷","大理岩峽谷，垂直的峭壁我一定要看。"],["燕子口九曲洞","燕子口、九曲洞，走進峽谷隧道。"],["砂卡礑步道","砂卡礑步道沿溪散步。"],["長春祠","長春祠看瀑布和紀念碑。"],["牌樓國家公園入口","牌樓入口拍照，國家公園到了。"],["錐麓古道","錐麓古道吊橋，懸崖邊的步道。"]],"玉井":[["芒果冰","芒果冰，整碗都是芒果的那種。"],["芒果乾產地","芒果乾和新鮮芒果，產地買。"],["豬肺粿","豬肺粿，老店才吃得到的古早味。"],["土雞城甕缸雞","土雞城吃甕缸雞。"],["青果市場芒果拍賣","青果市場看芒果拍賣。"],["噍吧哖紀念園區","噍吧哖事件紀念園區，認識歷史。"],["淺山老街","淺山老街散步，吃芒果冰消暑。"]],"甲仙":[["芋冰芋頭酥","芋冰和芋頭酥，芋頭控的天堂。"],["貓巷彩繪","貓巷散步，看牆上的貓咪彩繪。"],["化石館","化石館看貝殼化石。"],["甲仙大橋楠梓仙溪","甲仙大橋看楠梓仙溪。"],["梅子竹筍","梅子和竹筍，山產買一些。"],["平埔族小鎮","平埔族文化的小鎮，慢慢逛。"]],"梅山":[["布農部落","布農族部落，我想體驗原住民文化。"],["梅山口管制站","梅山口管制站，進南橫的入口。"],["梅山吊橋","梅山吊橋和遊客中心，山裡散步。"],["玉山國家公園南入口","玉山國家公園的南邊入口。"],["愛玉部落風味餐","愛玉和山產，部落風味餐。"],["拉芙蘭櫻花","拉芙蘭櫻花季，我想去看花。"]],"埡口":[["大關山隧道南橫最高點","大關山隧道口，南橫最高點。"],["雲海日出稜線","雲海日出，站在中央山脈稜線上看。"],["關山嶺山百岳","關山嶺山登山口，爬一座百岳。"],["天池檜谷","天池和檜谷就在附近，森林散步。"],["隧道穿東西部","隧道一穿過去，就從西部到東部了。"],["高山草原鐵杉","高山草原和鐵杉林，拍照打卡。"]],"利稻":[["布農小聚落","布農族部落，山裡的小聚落。"],["霧鹿峽谷六口溫泉","霧鹿峽谷和六口溫泉就在附近。"],["天龍吊橋","天龍吊橋，跨過峽谷的吊橋。"],["高山蔬菜愛玉","高山蔬菜和愛玉，部落買。"],["南橫八景","南橫八景之一，我想慢慢看。"],["小米酒風味餐","小米酒和山產風味餐。"]],"關山":[["環鎮自行車道稻田","環鎮自行車道騎一圈，看稻田。"],["關山米便當","關山米做的便當，我想吃。"],["親水公園紅瓦古厝","親水公園散步、看紅瓦古厝。"],["南橫東出口","南橫東邊的出口，山腳下的小鎮。"],["客家小鎮臭豆腐","客家小鎮吃臭豆腐。"],["稻田遠山","一望無際的稻田，配上遠山。"]],"基隆嶼":[["無人島燈塔步道","無人島的燈塔步道，搭船去爬。"],["海蝕洞火山島","海蝕洞和火山島地形。"],["磯釣","磯釣的好地方。"],["海上回望港口","從海上回頭看港口城市。"],["燈塔與步道","島上只有燈塔和步道，安安靜靜。"]],"龜山島":[["牛奶海","牛奶海，硫磺泉讓海水變乳白色。"],["賞鯨豚烏石港","賞鯨豚，船從烏石港出發。"],["401高地","登島爬 401 高地，看整座島。"],["龜首噴泉","龜首噴泉，海底溫泉冒煙。"],["軍事坑道","軍事坑道，聽以前駐軍的故事。"]],"綠島":[["朝日溫泉","朝日溫泉，海邊泡溫泉看日出。"],["浮潛海龜珊瑚","浮潛看海龜和珊瑚。"],["人權文化園區","人權文化園區，看以前的監獄。"],["梅花鹿燈塔","梅花鹿和燈塔，環島騎一圈。"],["海底溫泉","海底溫泉，全世界少見。"]],"蘭嶼":[["達悟族拼板舟","達悟族拼板舟和飛魚季。"],["地下屋","地下屋，傳統的半穴居房子。"],["東清灣日出","東清灣看日出。"],["潛水珊瑚","潛水看清澈的海和珊瑚。"],["環島山羊","環島公路上常常有山羊。"]],"小琉球":[["浮潛海龜","浮潛跟海龜一起游泳。"],["花瓶岩","花瓶岩拍照打卡。"],["麻花捲","麻花捲買一包當伴手禮。"],["潮間帶海膽海星","潮間帶看海膽和海星。"],["外海小島","離本島一段海路，搭渡輪慢慢晃過去。"]]},twjGroups=[["主要城市",["基隆","台北","桃園","新竹","台中","彰化","南投","嘉義","台南","高雄","屏東","宜蘭","蘇澳","花蓮","玉里","台東"]],["中橫沿線",["東勢","谷關","梨山","大禹嶺","天祥","太魯閣"]],["南橫沿線",["玉井","甲仙","梅山","埡口","利稻","關山"]],["離島船班",["基隆嶼","龜山島","綠島","蘭嶼","小琉球"]]],twjTotalFeatures=Object.values(twjFeatures).reduce((twjA,twjF)=>twjA+twjF.length,0);function twjPickOne(t,city,used){let twjF=twjFeatures[city]||[],pool=twjF.map((twjX,twjI)=>twjI).filter((twjI)=>!used.includes(twjI)&&!twjF[twjI][1].includes(city));if(!pool.length)return null;let locked=pool.filter((twjI)=>!(t.unlocked&&t.unlocked[city+'|'+twjI])),src=locked.length?locked:pool;return src[yu(src.length)]}function twjNewRide(t){t.expertCalls=0;t.expertFees=0;t.expertOpen=!1;t.clueCity=t.toCity.name;t.clueIdxs=[];let twjI=twjPickOne(t,t.clueCity,[]);if(twjI!==null)t.clueIdxs=[twjI];t.atCity=null;t.lastWrong=null;t.wrongCount=0;t.lastUnlocked=[];t.lastClueLabels=[];t.tourCity=twjCityFull(t,t.clueCity)?t.clueCity:null;t.tourAsked=!1;t.tourTip=0}function twjClueLabels(t){let twjF=twjFeatures[t.clueCity]||[];return(t.clueIdxs||[]).map((twjI)=>twjF[twjI]?twjF[twjI][0]:'').filter(Boolean)}function twjClueSentences(t){let twjF=twjFeatures[t.clueCity]||[];return(t.clueIdxs||[]).map((twjI)=>twjF[twjI]?twjF[twjI][1]:'').filter(Boolean)}function twjUnlock(t){t.unlocked=t.unlocked||{};let twjF=twjFeatures[t.clueCity]||[],fresh=[];for(let twjI of t.clueIdxs||[]){let twjK=t.clueCity+'|'+twjI;if(!t.unlocked[twjK]){t.unlocked[twjK]=!0;fresh.push(twjF[twjI]?twjF[twjI][0]:'')}}t.lastUnlocked=fresh.filter(Boolean);t.lastClueLabels=twjClueLabels(t)}function twjUnlockedCount(t){return t.unlocked?Object.keys(t.unlocked).length:0}
+};let m=new Nn,S=new pe(new rs(0.06,0.06,2.6,8),new cn({color:16774880,roughness:0.5}));S.position.y=1.3;let w=new pe(new cl(0.55,1.25,4),new Xn({color:16735370,side:En}));w.rotation.z=Math.PI/2,w.scale.z=0.18,w.position.set(0.62,2.25,0),m.add(S,w),n.add(m);let D=new F(0,70,95),C=new F(0,0,0),I=0,X=null;return{update:(O,z,ot)=>{if(O.routeRef!==d)g(Ke(O.routeRef));let k=Ke(O.routeRef),Y=Rn(k,O.carS),tt=Y.tx*O.dir,dt=Y.tz*O.dir,j=-dt,lt=tt,ft=O.carPosOverride?.x??Y.x+j*O.laneOffset,Mt=O.carPosOverride?.z??Y.z+lt*O.laneOffset,Lt=Ia+0.03;if(O.ferryPos){ft=O.ferryPos.x;Mt=O.ferryPos.z;tt=Math.cos(O.ferryPos.headingY);dt=-Math.sin(O.ferryPos.headingY);Lt=O.ferryPos.y}x.group.position.set(ft,Lt,Mt),x.group.rotation.y=O.ferryPos?O.ferryPos.headingY:(O.headingY??Math.atan2(-dt,tt)),x.group.rotation.z=yg.clamp(-O.speed*0.0016,-0.03,0.03),I+=O.speed*z/0.21;for(let q of x.wheels)q.rotation.y=I;if(O.carrying!==X&&x.signMat)X=O.carrying,x.signMat.map?.dispose(),x.signMat.map=O4(O.carrying?"載客":"空車",O.carrying?"#ff5c5c":"#2ee6a8"),x.signMat.needsUpdate=!0;if(M.forEach((q,_t)=>{let mt=O.traffic[_t];if(!mt){q.group.visible=!1;return}let At=Rn(k,mt.s),Rt=At.tx*O.dir,Ot=At.tz*O.dir,E=-Ot,re=Rt;q.group.visible=!0,q.group.position.set(At.x+E*mt.lane,Lt,At.z+re*mt.lane),q.group.rotation.y=Math.atan2(-Ot,Rt);let Qt=q.group.children[0];Qt.material=y(mt.color)}),1){twjDrawBeams(O,ot,k)}let xt=O.targetS!==null?k.cities.find((q)=>Math.abs(q.s-O.targetS)<1)?.name:void 0,twjWaitLbl=(O.waitingBeams||[]).filter((w)=>(w.routeRef||O.routeRef)===O.routeRef);for(let q of f){let twjW=twjWaitLbl.find((w)=>w.name===q.name),_t=q.name===xt||!!twjW,mt=q.name===xt?O.targetKind==="dropoff"?"#ff5c8a":"#2ee6a8":twjW?twjW.color:q.accent;if(mt!==q.shownAccent)q.shownAccent=mt,q.sprite.material.map=C4(q.name,mt),q.sprite.material.needsUpdate=!0;let At=q.sprite.material;if(O.camera==="overview"){q.sprite.visible=!0,At.opacity=1,At.depthTest=!0;let Rt=q.island?7:8.6;q.sprite.scale.set(Rt,Rt/2,1)}else{let Rt=Math.hypot(q.x-ft,q.z-Mt);q.sprite.visible=_t||Rt<62;let Ot=_t?1:Math.max(0,Math.min(1,(62-Rt)/17)),E=Math.max(0,Math.min(1,(Rt-1.6)/3.4));At.opacity=Ot*E,At.depthTest=!_t;let re=q.name===xt?7.2:_t?5.9:q.island?4.6:5.6;q.sprite.scale.set(re,re/2,1)}q.sprite.renderOrder=_t?11:10}for(let q of n.userData.rangeLabels||[]){let At=q.sprite.material;if(O.camera==="overview"){q.sprite.visible=!0;At.opacity=0.92;q.sprite.scale.set(9.6,2.4,1)}else{let Rt=Math.hypot(q.x-ft,q.z-Mt);q.sprite.visible=Rt<58;At.opacity=0.92*Math.max(0,Math.min(1,(58-Rt)/16))*Math.max(0,Math.min(1,(Rt-7)/7));q.sprite.scale.set(7.2,1.8,1)}}if(O.ferries)for(let twjF of O.ferries){let twjM=twjFerryMeshes[twjF.name];if(!twjM)continue;twjM.group.position.set(twjF.x,0.06+Math.sin(ot*1.7+twjF.x)*0.045,twjF.z);twjM.group.rotation.y=twjF.headingY;twjM.group.rotation.z=Math.sin(ot*1.3+twjF.z)*0.02;twjM.group.rotation.x=Math.sin(ot*1.05+twjF.x)*0.014;if(twjM.flag)twjM.flag.rotation.y=Math.sin(ot*5+twjF.x)*0.35;twjM.wake.visible=!!twjF.active;if(twjF.active)twjM.wake.scale.set(1+Math.sin(ot*6)*0.15,1,1)}for(let twjP of twjPierLabels){let twjD=Math.hypot(twjP.x-ft,twjP.z-Mt);if(O.camera==="overview"){twjP.sprite.visible=true;twjP.sprite.material.opacity=1;twjP.sprite.scale.set(9.5,2.08,1)}else{twjP.sprite.visible=twjD<66;twjP.sprite.material.opacity=Math.max(0,Math.min(1,(66-twjD)/18))*Math.max(0,Math.min(1,(twjD-2)/4));twjP.sprite.scale.set(8.6,1.88,1)}}twjUpdatePlanes(ot,ft,Mt,O.camera==="overview");if(twjUpdateStationLabels)twjUpdateStationLabels(ft,Mt,O.camera==="overview");twjApplyDayNight(z,ft,Mt);let Gt=i.aspect||1,qt=Gt<0.8?Math.min(400,230*Math.pow(0.85/Gt,0.9)):Gt<1.2?160:140;if(n.fog instanceof al){let q=O.camera==="overview",_t=qt/184*O.orbitZoom;n.fog.near=q?210*_t:100,n.fog.far=q?480*_t:300}let Bt=(q)=>Math.max(0.12,Math.min(1.35,q)),It=new F,J=new F;if(O.camera==="overview"){let q=qt,mt=(O.orbitYaw===0?Math.sin(ot*0.07)*(Gt<0.8?0.08:0.22):0)+O.orbitYaw,At=Bt(0.66+(Gt<0.8?0.3:0)+O.orbitPitch),Rt=q*1.18*O.orbitZoom;It.set(1+Math.sin(mt)*Math.cos(At)*Rt,Math.sin(At)*Rt,10+Math.cos(mt)*Math.cos(At)*Rt),J.set(1,0,10)}else if(O.camera==="orbit"){let q=ot*0.35+O.orbitYaw,_t=Bt(0.44+O.orbitPitch),mt=12.2*O.orbitZoom;It.set(ft+Math.sin(q)*Math.cos(_t)*mt,Lt+Math.sin(_t)*mt,Mt+Math.cos(q)*Math.cos(_t)*mt),J.set(ft,Lt+0.7,Mt)}else{/*預設視角採使用者截圖角度：車側斜俯視、稍抬高並拉遠看周邊；拖曳仍可旋轉，視角鈕回到此角度*/let twjYaw=-1.22+O.orbitYaw,q=12.8+O.speed*0.16,mt=Math.atan2(dt,tt)+Math.PI+twjYaw,At=Bt(Math.atan2(6.6+O.speed*0.04,q)+0.06+O.orbitPitch),Rt=Math.hypot(q,6.6)*1.85*O.orbitZoom;It.set(ft+Math.cos(mt)*Math.cos(At)*Rt,Lt+Math.sin(At)*Rt,Mt+Math.sin(mt)*Math.cos(At)*Rt);let Ot=Math.max(0,Math.cos(twjYaw))*9.5;J.set(ft+tt*Ot,Lt+0.6,Mt+dt*Ot)}let B=O.camera==="chase"?1-Math.exp(-z*4.2):1-Math.exp(-z*1.8),H=1-Math.exp(-z*6);if(D.lerp(It,Math.min(1,B)),C.lerp(J,Math.min(1,H)),i.position.copy(D),O.shake>0.01)i.position.x+=(Math.random()-0.5)*O.shake*0.5,i.position.y+=(Math.random()-0.5)*O.shake*0.4;i.lookAt(C);let st=O.camera==="chase"?55+O.speed*0.55:52;if(Math.abs(i.fov-st)>0.05)i.fov+=(st-i.fov)*Math.min(1,z*3),i.updateProjectionMatrix();e.render(n,i)},dispose:()=>{a.disconnect(),e.dispose(),t.removeChild(e.domElement)}}}var gt=In(Ha()),Dr=[-0.36,0.36],P4=16,F4=["#e8ecf4","#5a8fd6","#d65a5a","#63b995","#9b7ed9","#e0a458","#4fb3bf"],nM=[{role:"阿嬤",color:"#9b6dd6"},{role:"學生",color:"#4d9de0"},{role:"上班族",color:"#5a6b8c"},{role:"觀光客",color:"#ff8c42"},{role:"阿伯",color:"#4caf7d"},{role:"小朋友",color:"#ff7bac"}],Xw=[{rides:25,title:"傳奇運將"},{rides:15,title:"城市快手"},{rides:8,title:"國道達人"},{rides:3,title:"熟練運將"},{rides:0,title:"新手運將"}],qw=(t)=>Xw.find((e)=>t>=e.rides)?.title??"新手運將",yu=(t)=>Math.floor(Math.random()*t);function cs(t,e,n,i,s,a=0.08){let r=t.createOscillator(),o=t.createGain();r.type=s,r.frequency.value=e,o.gain.setValueAtTime(a,t.currentTime+n),o.gain.exponentialRampToValueAtTime(0.0001,t.currentTime+n+i),r.connect(o).connect(t.destination),r.start(t.currentTime+n),r.stop(t.currentTime+n+i)}function Yw(t){let e=Ke(t);return e.cities.find((n)=>n.name==="台北")?.s??e.length/4}var twjFeatures={"基隆":[["廟口夜市鼎邊趖","我想去廟口夜市吃鼎邊趖。"],["營養三明治泡泡冰","營養三明治和泡泡冰，聽說那邊最有名。"],["雨港看海","我想去一個常常下雨的港口城市看海。"],["正濱彩色屋","正濱漁港的彩色屋，我想去拍照。"],["和平島海蝕岩","和平島的海蝕岩石，我想去走走。"],["魚市場海鮮","清晨去魚市場看漁船進港、吃最新鮮的海鮮。"],["山坡大字母夜景","山坡上有大大的英文字母地標，我想去看夜景。"]],"台北":[["101看城市","我想上 101 大樓看整個城市。"],["故宮翠玉白菜","故宮的翠玉白菜，我想親眼看看。"],["士林饒河夜市","我想去士林夜市或饒河夜市吃小吃。"],["龍山寺","龍山寺拜拜，再去附近吃小吃。"],["西門町","我想去西門町逛街看電影。"],["北投溫泉","北投泡溫泉，順便吃溫泉蛋。"],["陽明山花季","陽明山看花季、看夜景。"],["牛肉麵小籠包珍奶","牛肉麵、小籠包、珍珠奶茶，我想一次吃齊。"]],"桃園":[["國際機場","我要去搭國際航班的機場。"],["大溪老街豆干","大溪老街吃豆干、看老房子。"],["石門水庫活魚","石門水庫邊吃活魚料理。"],["龍岡米干","我想吃龍岡的米干。"],["拉拉山水蜜桃","拉拉山的水蜜桃季，我想上山買。"],["中壢夜市","中壢夜市逛一逛，吃客家小吃。"],["埤塘田園","我想看很多埤塘的田園風景。"]],"新竹":[["米粉貢丸湯","我想吃米粉配貢丸湯。"],["城隍廟小吃","城隍廟口吃肉圓、潤餅和鴨香飯。"],["科學園區","我要去科學園區找工程師朋友。"],["九降風","那邊風很大，聽說叫九降風。"],["內灣老街","內灣老街搭小火車，吃客家粄條。"],["北埔擂茶","北埔喝擂茶、看老街。"],["南寮漁港","南寮漁港放風箏、吃海鮮。"],["玻璃工藝","我想看玻璃工藝品。"]],"台中":[["逢甲夜市","逢甲夜市吃大腸包小腸和雞排。"],["太陽餅珍奶","太陽餅和珍珠奶茶，聽說都從這裡紅起來的。"],["高美濕地","高美濕地看夕陽和風車。"],["彩虹眷村","彩虹眷村拍照，看彩色牆壁。"],["歌劇院","我想去歌劇院看表演。"],["大甲媽祖芋頭酥","大甲媽祖進香，我想去拜拜，順便買芋頭酥。"],["宮原眼科冰淇淋","宮原眼科吃冰淇淋，看老建築。"],["旱溪夜市","旱溪夜市是當地人逛的，我想去。"]],"彰化":[["鹿港老街","鹿港老街看天后宮、吃牛舌餅。"],["肉圓龍骨髓湯","我想吃肉圓，配一碗龍骨髓湯。"],["八卦山大佛","八卦山大佛，我想去參觀。"],["扇形車庫","扇形車庫看火車頭轉盤。"],["王功漁港蚵仔","王功漁港吃蚵仔、看燈塔。"],["田尾公路花園","田尾公路花園買花。"],["爌肉飯早餐","爌肉飯當早餐，聽說是當地人的日常。"],["葡萄產地","我想買葡萄，產地直送的那種。"]],"南投":[["日月潭","日月潭搭船、騎腳踏車環湖。"],["清境農場綿羊","清境農場看綿羊、看雲海。"],["溪頭森林","溪頭森林裡散步，吸芬多精。"],["埔里紹興酒紙教堂","埔里買紹興酒，看紙教堂。"],["紫南宮發財金","紫南宮借發財金，求財運。"],["玉山登山口","我想去玉山登山口，看看台灣最高峰。"],["甕缸雞山產","山上吃甕缸雞和山產野菜。"],["妖怪村","妖怪村逛逛，買咬人貓麵包。"]],"嘉義":[["雞肉飯","我想吃雞肉飯，淋雞油的那種。"],["阿里山小火車","阿里山小火車、神木和日出，我想一次看齊。"],["檜意森活村","檜意森活村看日式老房子。"],["文化路夜市","文化路夜市吃豆花和砂鍋魚頭。"],["東石布袋蚵仔","東石和布袋吃蚵仔、看漁港。"],["故宮南院","故宮南院看展覽。"],["奮起湖便當","奮起湖吃鐵路便當、走老街。"],["方塊酥","買方塊酥當伴手禮。"]],"台南":[["牛肉湯擔仔麵","清晨喝牛肉湯，再吃一碗擔仔麵。"],["安平古堡蝦捲","安平古堡、蝦捲和豆花。"],["赤崁樓孔廟","赤崁樓、孔廟，走一趟古蹟之旅。"],["花園夜市","花園夜市吃小吃，攤位超多。"],["四草綠色隧道","四草綠色隧道搭竹筏看紅樹林。"],["碗粿棺材板虱目魚粥","碗粿、棺材板、虱目魚粥，我想吃古早味。"],["奇美博物館","奇美博物館看展、拍照。"],["漁光島夕陽","漁光島看夕陽、踩沙灘。"]],"高雄":[["駁二愛河","駁二藝術特區逛展覽，再去愛河散步。"],["旗津渡輪海鮮","搭渡輪去旗津吃海鮮、看燈塔。"],["西子灣夕陽","西子灣看夕陽。"],["六合瑞豐夜市","六合夜市或瑞豐夜市吃小吃。"],["佛光山","佛光山佛陀紀念館參觀。"],["美麗島光之穹頂","美麗島站的光之穹頂，我想去拍照。"],["蓮池潭龍虎塔","蓮池潭龍虎塔，龍口進、虎口出。"],["衛武營","衛武營看表演，順便逛彩繪村。"]],"屏東":[["墾丁大街南灣","墾丁大街逛夜市，南灣浮潛看魚。"],["鵝鑾鼻燈塔","鵝鑾鼻燈塔，台灣最南端，我想去打卡。"],["萬巒豬腳","萬巒豬腳，我想吃那條豬腳街。"],["東港黑鮪魚櫻花蝦","東港吃黑鮪魚和櫻花蝦。"],["霧台愛玉石板屋","霧台神山部落吃愛玉、看石板屋。"],["勝利星村","勝利星村看日式宿舍群。"],["蓮霧洋蔥","買蓮霧和洋蔥，產地最新鮮。"],["落山風吹沙","落山風的季節，我想去海邊看風吹沙。"]],"宜蘭":[["三星蔥油餅","三星蔥油餅，蔥香最濃的那種。"],["礁溪溫泉","礁溪泡溫泉，溫泉魚咬腳。"],["羅東夜市","羅東夜市喝羊肉湯、吃卜肉糕渣。"],["櫻桃鴨鴨賞","櫻桃鴨一鴨多吃，再買鴨賞和牛舌餅。"],["冬山河傳藝","冬山河搭船、看傳統藝術中心。"],["太平山蹦蹦車","太平山搭蹦蹦車、看雲海。"],["奶凍捲金棗","奶凍捲和金棗蜜餞當伴手禮。"],["蘭陽平原龜山島","蘭陽平原看稻田和龜山島。"]],"蘇澳":[["冷泉","我想泡冷泉，夏天泡最涼。"],["南方澳漁港","南方澳漁港吃海鮮，看漁船拍賣。"],["鯖魚料理","鯖魚料理，聽說那邊產量最大。"],["蘇花公路起點","蘇花公路的起點，我想從這裡出發看海。"],["豆腐岬內埤海灣","豆腐岬和內埤海灣看海、玩水。"],["觀景台太平洋","觀景台看太平洋和漁港全景。"],["羊羹海產乾貨","買羊羹和海產乾貨當伴手禮。"]],"花蓮":[["七星潭","七星潭疊石頭、聽海浪聲。"],["東大門夜市","東大門夜市吃烤玉米和棺材板。"],["麻糬扁食蔥油餅","麻糬、扁食、炸蛋蔥油餅，我想吃一輪。"],["賞鯨豚","出海賞鯨豚，看太平洋。"],["六十石山金針花","六十石山看金針花海。"],["秀姑巒溪泛舟","秀姑巒溪泛舟，刺激一下。"],["剝皮辣椒奶油酥條","買剝皮辣椒和奶油酥條。"],["豐年祭","原住民豐年祭，我想去看舞蹈。"]],"玉里":[["玉里麵臭豆腐","玉里麵配橋頭臭豆腐，聽說要排隊。"],["羊羹老店","買羊羹當伴手禮，老店的那種。"],["瓦拉米步道","瓦拉米步道走八通關古道東段。"],["板塊交界自行車道","玉富自行車道，站在板塊交界線上拍照。"],["赤柯山金針花","赤柯山看金針花海。"],["客家原住民小鎮","客家和原住民混居的小鎮，我想慢慢逛。"],["秀姑巒溪咖啡","秀姑巒溪邊看山看水，喝杯咖啡。"]],"台東":[["釋迦洛神花","釋迦和洛神花，產地買最新鮮。"],["知本溫泉","知本泡溫泉。"],["池上便當伯朗大道","池上吃便當，看稻浪和伯朗大道。"],["鹿野熱氣球","鹿野高台看熱氣球、玩飛行傘。"],["三仙台","三仙台走跨海步橋看日出。"],["米苔目豬血湯","米苔目和卑南豬血湯，我想吃老店。"],["太麻里曙光","太麻里看曙光、拍櫻木平交道。"],["綠島蘭嶼港口","搭船去綠島或蘭嶼的港口在這裡。"]],"東勢":[["客家三角圓粄條","客家小鎮吃三角圓和客家粄條。"],["高接梨柑橘","高接梨和柑橘，產地買。"],["林場螢火蟲","林場看螢火蟲、走森林步道。"],["東豐自行車綠廊","東豐自行車綠廊騎腳踏車。"],["大甲溪山城","大甲溪邊的山城，進中橫前的補給站。"],["客家菜擂茶","客家菜配擂茶，慢慢吃一餐。"]],"谷關":[["山裡溫泉","泡溫泉，山裡的溫泉最舒服。"],["五葉松汁鱒魚甜柿","五葉松汁、鱒魚和甜柿，我想嚐嚐。"],["捎來步道吊橋","捎來步道走吊橋、看溪谷。"],["大甲溪峽谷溫泉鎮","大甲溪峽谷邊的溫泉小鎮。"],["泰雅部落","泰雅族部落，體驗原住民文化。"],["溫泉老街山產","溫泉老街散步，買山產。"]],"梨山":[["高山水果","水梨、蜜蘋果、水蜜桃，高山水果買一箱。"],["高山高麗菜","高山高麗菜，又甜又脆的那種。"],["宮殿式高山旅館","宮殿式的高山旅館，我想去拍照。"],["福壽山天池楓葉","福壽山農場看天池和楓葉。"],["武陵農場櫻花","武陵農場看櫻花、看楓紅。"],["泰雅文物館","泰雅部落和文物館，認識山裡的文化。"],["高山茶雲海","高山茶和雲海，邊喝邊看。"]],"大禹嶺":[["中橫最高點2565","中橫最高點，海拔 2565 公尺，我想去打卡。"],["合歡山登山口雪","合歡山登山口，冬天可能下雪。"],["高山蔬菜","高山蔬菜產地，買高麗菜回家。"],["霧社支線岔路","往霧社的支線從這裡分岔。"],["雲海星空","雲海和星空，山頂上看最清楚。"],["松雪樓","松雪樓附近走走，感受高山空氣。"]],"天祥":[["祥德寺白衣觀音","祥德寺的白衣觀音，我想去參拜。"],["立霧溪休息站","立霧溪邊的山中休息站，峽谷走到一半。"],["白楊步道水濂洞","白楊步道水濂洞，穿雨衣走進去。"],["梅園竹村","梅園、竹村，山裡的小聚落散步。"],["文天祥公園","文天祥公園，峽谷裡的紀念公園。"],["燕子口九曲洞附近","燕子口和九曲洞就在附近，我想順路看。"]],"太魯閣":[["大理岩峽谷","大理岩峽谷，垂直的峭壁我一定要看。"],["燕子口九曲洞","燕子口、九曲洞，走進峽谷隧道。"],["砂卡礑步道","砂卡礑步道沿溪散步。"],["長春祠","長春祠看瀑布和紀念碑。"],["牌樓國家公園入口","牌樓入口拍照，國家公園到了。"],["錐麓古道","錐麓古道吊橋，懸崖邊的步道。"]],"玉井":[["芒果冰","芒果冰，整碗都是芒果的那種。"],["芒果乾產地","芒果乾和新鮮芒果，產地買。"],["豬肺粿","豬肺粿，老店才吃得到的古早味。"],["土雞城甕缸雞","土雞城吃甕缸雞。"],["青果市場芒果拍賣","青果市場看芒果拍賣。"],["噍吧哖紀念園區","噍吧哖事件紀念園區，認識歷史。"],["淺山老街","淺山老街散步，吃芒果冰消暑。"]],"甲仙":[["芋冰芋頭酥","芋冰和芋頭酥，芋頭控的天堂。"],["貓巷彩繪","貓巷散步，看牆上的貓咪彩繪。"],["化石館","化石館看貝殼化石。"],["甲仙大橋楠梓仙溪","甲仙大橋看楠梓仙溪。"],["梅子竹筍","梅子和竹筍，山產買一些。"],["平埔族小鎮","平埔族文化的小鎮，慢慢逛。"]],"梅山":[["布農部落","布農族部落，我想體驗原住民文化。"],["梅山口管制站","梅山口管制站，進南橫的入口。"],["梅山吊橋","梅山吊橋和遊客中心，山裡散步。"],["玉山國家公園南入口","玉山國家公園的南邊入口。"],["愛玉部落風味餐","愛玉和山產，部落風味餐。"],["拉芙蘭櫻花","拉芙蘭櫻花季，我想去看花。"]],"埡口":[["大關山隧道南橫最高點","大關山隧道口，南橫最高點。"],["雲海日出稜線","雲海日出，站在中央山脈稜線上看。"],["關山嶺山百岳","關山嶺山登山口，爬一座百岳。"],["天池檜谷","天池和檜谷就在附近，森林散步。"],["隧道穿東西部","隧道一穿過去，就從西部到東部了。"],["高山草原鐵杉","高山草原和鐵杉林，拍照打卡。"]],"利稻":[["布農小聚落","布農族部落，山裡的小聚落。"],["霧鹿峽谷六口溫泉","霧鹿峽谷和六口溫泉就在附近。"],["天龍吊橋","天龍吊橋，跨過峽谷的吊橋。"],["高山蔬菜愛玉","高山蔬菜和愛玉，部落買。"],["南橫八景","南橫八景之一，我想慢慢看。"],["小米酒風味餐","小米酒和山產風味餐。"]],"關山":[["環鎮自行車道稻田","環鎮自行車道騎一圈，看稻田。"],["關山米便當","關山米做的便當，我想吃。"],["親水公園紅瓦古厝","親水公園散步、看紅瓦古厝。"],["南橫東出口","南橫東邊的出口，山腳下的小鎮。"],["客家小鎮臭豆腐","客家小鎮吃臭豆腐。"],["稻田遠山","一望無際的稻田，配上遠山。"]],"基隆嶼":[["無人島燈塔步道","無人島的燈塔步道，搭船去爬。"],["海蝕洞火山島","海蝕洞和火山島地形。"],["磯釣","磯釣的好地方。"],["海上回望港口","從海上回頭看港口城市。"],["燈塔與步道","島上只有燈塔和步道，安安靜靜。"]],"龜山島":[["牛奶海","牛奶海，硫磺泉讓海水變乳白色。"],["賞鯨豚烏石港","賞鯨豚，船從烏石港出發。"],["401高地","登島爬 401 高地，看整座島。"],["龜首噴泉","龜首噴泉，海底溫泉冒煙。"],["軍事坑道","軍事坑道，聽以前駐軍的故事。"]],"綠島":[["朝日溫泉","朝日溫泉，海邊泡溫泉看日出。"],["浮潛海龜珊瑚","浮潛看海龜和珊瑚。"],["人權文化園區","人權文化園區，看以前的監獄。"],["梅花鹿燈塔","梅花鹿和燈塔，環島騎一圈。"],["海底溫泉","海底溫泉，全世界少見。"]],"蘭嶼":[["達悟族拼板舟","達悟族拼板舟和飛魚季。"],["地下屋","地下屋，傳統的半穴居房子。"],["東清灣日出","東清灣看日出。"],["潛水珊瑚","潛水看清澈的海和珊瑚。"],["環島山羊","環島公路上常常有山羊。"]],"小琉球":[["浮潛海龜","浮潛跟海龜一起游泳。"],["花瓶岩","花瓶岩拍照打卡。"],["麻花捲","麻花捲買一包當伴手禮。"],["潮間帶海膽海星","潮間帶看海膽和海星。"],["外海小島","離本島一段海路，搭渡輪慢慢晃過去。"]]},twjGroups=[["主要城市",["基隆","台北","桃園","新竹","台中","彰化","南投","嘉義","台南","高雄","屏東","宜蘭","蘇澳","花蓮","玉里","台東"]],["中橫沿線",["東勢","谷關","梨山","大禹嶺","天祥","太魯閣"]],["南橫沿線",["玉井","甲仙","梅山","埡口","利稻","關山"]],["離島船班",["基隆嶼","龜山島","綠島","蘭嶼","小琉球"]]],twjTotalFeatures=Object.values(twjFeatures).reduce((twjA,twjF)=>twjA+twjF.length,0);function twjPickOne(t,city,used){let twjF=twjFeatures[city]||[],pool=twjF.map((twjX,twjI)=>twjI).filter((twjI)=>!used.includes(twjI)&&!twjF[twjI][1].includes(city));if(!pool.length)return null;let locked=pool.filter((twjI)=>!(t.unlocked&&t.unlocked[city+'|'+twjI])),src=locked.length?locked:pool;return src[yu(src.length)]}function twjNewRide(t){t.expertCalls=0;t.expertFees=0;t.expertOpen=!1;t.clueCity=t.toCity.name;t.clueIdxs=[];let twjI=twjPickOne(t,t.clueCity,[]);if(twjI!==null)t.clueIdxs=[twjI];t.atCity=null;t.lastWrong=null;t.wrongCount=0;t.lastUnlocked=[];t.lastClueLabels=[];t.tourCity=twjCityFull(t,t.clueCity)?t.clueCity:null;t.tourAsked=!1;t.tourTip=0}function twjClueLabels(t){let twjF=twjFeatures[t.clueCity]||[];return(t.clueIdxs||[]).map((twjI)=>twjF[twjI]?twjF[twjI][0]:'').filter(Boolean)}function twjClueSentences(t){let twjF=twjFeatures[t.clueCity]||[];return(t.clueIdxs||[]).map((twjI)=>twjF[twjI]?twjF[twjI][1]:'').filter(Boolean)}function twjUnlock(t){t.unlocked=t.unlocked||{};let twjF=twjFeatures[t.clueCity]||[],fresh=[];for(let twjI of t.clueIdxs||[]){let twjK=t.clueCity+'|'+twjI;if(!t.unlocked[twjK]){t.unlocked[twjK]=!0;fresh.push(twjF[twjI]?twjF[twjI][0]:'')}}t.lastUnlocked=fresh.filter(Boolean);t.lastClueLabels=twjClueLabels(t)}function twjUnlockedCount(t){return t.unlocked?Object.keys(t.unlocked).length:0}
 var twjDayT=5.8333/24,twjDayBoost=0,twjClockText="🌅 05:50 清晨",twjDaySkip=null;
 var twjGoldIdx={"谷關":1,"梅山":3,"利稻":1,"關山":1};
 var twjCommonWords=["夜市","溫泉","老街","漁港","海鮮","伴手禮","小吃","浮潛","賞鯨","金針花","部落","步道","吊橋","高山蔬菜","愛玉","羊羹","臭豆腐","粄條","擂茶","米干","珍奶","蚵仔","夕陽","看海","海灣","燈塔","寺","廟","公園","博物館","農場","自行車","稻田","水果","山產","風味餐","古蹟","彩繪","拍照"];
@@ -7813,7 +7912,7 @@ var TWJ_ISLANDS={
   "蘭嶼":{pier:"fugang",center:[765.3,1209],minutes:300,dur:24,ticket:2400,color:"#ffb020",flavor:"看拼板舟！",
     pierName:"開元港",dock:[-4.6,-3.4],shelterIn:1.9,hills:[[2.0,0.4,1.25,0.9],[0.4,2.4,0.85,0.6]],
     outline:[[-4.6,-3.4],[-3.2,-4.9],[-0.8,-5.2],[1.8,-4.6],[2.6,-3.8],[4.2,-2.6],[5.3,-0.6],[5.0,1.6],[5.6,2.4],[3.6,3.9],[1.2,4.9],[-1.4,5.1],[-3.4,4.2],[-4.7,2.2],[-5.2,-0.2],[-5.0,-2.0]]},
-  "龜山島":{pier:"wushi",center:[800.9,171.6],minutes:60,dur:12,ticket:1200,color:"#7ee2a0",flavor:"看牛奶海！",bend:-0.35,
+  "龜山島":{pier:"wushi",center:[800.9,171.6],minutes:60,dur:12,ticket:1200,color:"#7ee2a0",flavor:"看牛奶海！",bend:3.5,
     pierName:"南岸碼頭",dock:[-0.8,3.0],shelterIn:1.9,hills:[[-1.7,-0.1,1.0,0.9]],
     outline:[[-5.2,0.3],[-4.4,-1.7],[-2.4,-2.9],[-0.2,-3.1],[1.6,-2.2],[2.8,-2.0],[4.4,-2.0],[5.5,-0.6],[5.5,0.8],[4.4,2.0],[2.9,2.0],[1.8,2.4],[0.0,3.1],[-0.8,3.0],[-2.6,2.8],[-4.5,1.7]]},
   "基隆嶼":{pier:"bisha",center:[697.1,-81.8],minutes:40,dur:10,ticket:900,color:"#9b7ed9",flavor:"爬燈塔步道！",bend:3.2,
@@ -7965,20 +8064,67 @@ function twjIslandClear(x,z,radius,routeRef){
   }
   return true;
 }
-/* 航線：碼頭到島上碼頭的二次貝茲曲線，稍微彎出海面 */
+/* 航線與靠港：渡輪不再停進港埠平台正中央，而是停在港埠旁邊的
+   水面上，船身與平台平行、留一小段間隙（碰墊朝向港埠）。
+   停靠點在平台側邊（側移 = 平台半徑 + 船半寬含碰墊 + 間隙），
+   兩側各試幾個沿航向往外海挪的位置，挑船身不壓陸地、離平台
+   最近的一個；富岡同時停綠島、蘭嶼兩艘船，第二艘沿航向再往
+   外海錯開停，避免兩艘船疊在一起。航線改三次貝茲：離港與
+   靠港的切線都與停靠方向平行，船先直直駛離港埠旁、再彎向
+   目的地，抵達時也平行滑進港埠旁邊，不會掃進平台。 */
+var twjFerryCurveCache={};
+function twjFerryBerth(pt,dir,off,extraAxial,axialSign){
+  let best=null;
+  for(let side of[1,-1])for(let axial of[0,0.9,1.8,2.7,3.6,4.5]){
+    let ax=(axial+extraAxial)*axialSign;
+    let cand={x:pt.x+dir.x*ax-dir.z*side*off,
+      z:pt.z+dir.z*ax+dir.x*side*off};
+    let land=0;
+    for(let along of[-2.4,-1.2,0,1.2,2.4])
+      for(let lat of[-0.8,0,0.8]){
+        let qx=cand.x+dir.x*along-dir.z*lat;
+        let qz=cand.z+dir.z*along+dir.x*lat;
+        if(Pm(qx/0.1+400,qz/0.1+550))land++;
+      }
+    let score=land*10+axial*0.8;
+    if(!best||score<best.score)best={x:cand.x,z:cand.z,score:score};
+  }
+  return best;
+}
 function twjFerryCurve(name){
-  let a=twjDockWorld(twjPierOf(name)),b=twjIslandDock(name);
-  let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)||1;
+  let cached=twjFerryCurveCache[name];
+  if(cached)return cached;
+  let a0=twjDockWorld(twjPierOf(name)),b0=twjIslandDock(name);
+  let dx=b0.x-a0.x,dz=b0.z-a0.z,d=Math.hypot(dx,dz)||1;
   let bend=TWJ_ISLANDS[name].bend;
   if(bend===undefined)bend=Math.min(2.2,d*0.16);
-  return{a:a,b:b,c:{x:(a.x+b.x)/2-dz/d*bend,z:(a.z+b.z)/2+dx/d*bend},dist:d};
+  let c0={x:(a0.x+b0.x)/2-dz/d*bend,z:(a0.z+b0.z)/2+dx/d*bend};
+  let norm=(vx,vz)=>{let l=Math.hypot(vx,vz)||1;
+    return{x:vx/l,z:vz/l}};
+  let dirA=norm(c0.x-a0.x,c0.z-a0.z);
+  let dirB=norm(b0.x-c0.x,b0.z-c0.z);
+  let siblings=TWJ_ISLAND_NAMES.filter(
+    (n)=>TWJ_ISLANDS[n].pier===TWJ_ISLANDS[name].pier);
+  let extraA=siblings.indexOf(name)*5.6;
+  /* 本島平台半徑 1.55、島上平台 1.35；船半寬含碰墊約 0.88，
+     再留約 0.47 間隙，船停在平台旁邊不碰到港埠 */
+  let a=twjFerryBerth(a0,dirA,2.9,extraA,1);
+  let b=twjFerryBerth(b0,dirB,2.7,0,-1);
+  let k=Math.max(2.4,Math.min(8,d*0.34));
+  let curve={a:a,b:b,
+    c1:{x:a.x+dirA.x*k,z:a.z+dirA.z*k},
+    c2:{x:b.x-dirB.x*k,z:b.z-dirB.z*k},dist:d};
+  twjFerryCurveCache[name]=curve;
+  return curve;
 }
 function twjFerryPoint(name,from,u){
   let cv=twjFerryCurve(name),t=from==="pier"?u:1-u,v=1-t;
-  let x=v*v*cv.a.x+2*v*t*cv.c.x+t*t*cv.b.x;
-  let z=v*v*cv.a.z+2*v*t*cv.c.z+t*t*cv.b.z;
-  let dx=2*v*(cv.c.x-cv.a.x)+2*t*(cv.b.x-cv.c.x);
-  let dz=2*v*(cv.c.z-cv.a.z)+2*t*(cv.b.z-cv.c.z);
+  let x=v*v*v*cv.a.x+3*v*v*t*cv.c1.x+3*v*t*t*cv.c2.x+t*t*t*cv.b.x;
+  let z=v*v*v*cv.a.z+3*v*v*t*cv.c1.z+3*v*t*t*cv.c2.z+t*t*t*cv.b.z;
+  let dx=3*v*v*(cv.c1.x-cv.a.x)+6*v*t*(cv.c2.x-cv.c1.x)
+    +3*t*t*(cv.b.x-cv.c2.x);
+  let dz=3*v*v*(cv.c1.z-cv.a.z)+6*v*t*(cv.c2.z-cv.c1.z)
+    +3*t*t*(cv.b.z-cv.c2.z);
   if(from!=="pier"){dx=-dx;dz=-dz}
   return{x:x,z:z,y:0.62,headingY:Math.atan2(-dz,dx)};
 }
@@ -8046,7 +8192,9 @@ function twjFerryStep(t,dt){
 }
 function twjFerryPos(t){
   let f=t.ferry;if(!f)return null;
-  let u=Math.min(1,f.t),e=u*0.75+(u*u*(3-2*u))*0.25;
+  /* 緩入緩出：慢慢駛離港埠旁、慢慢靠進目的地港埠旁，
+     中段航行較快，不會一出發就衝出去或到港急停 */
+  let u=Math.min(1,f.t),e=u*u*(3-2*u);
   return twjFerryPoint(f.island,f.from,e);
 }
 function twjFerryRemainMin(t){
@@ -8061,7 +8209,11 @@ function twjFerryStates(t){
     }
     let at=(t.ferryAt&&t.ferryAt[name])||"pier";
     let p=twjFerryPoint(name,"pier",at==="pier"?0:1);
-    return{name:name,x:p.x,z:p.z,headingY:p.headingY,active:false};
+    /* 停在島上時船頭朝外海（下一班回程方向），上船出發時
+       不必在港埠旁邊原地掉頭；掉頭只發生在抵達、車子下船
+       鏡頭跳回路面那一刻 */
+    let headingY=at==="pier"?p.headingY:p.headingY+Math.PI;
+    return{name:name,x:p.x,z:p.z,headingY:headingY,active:false};
   });
 }
 function twjFerryDur(name){return TWJ_ISLANDS[name]?TWJ_ISLANDS[name].dur:0}
